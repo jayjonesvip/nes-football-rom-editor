@@ -48,6 +48,15 @@ button,
   padding: 0 12px;
 }
 
+.icon-button {
+  width: 36px;
+  min-width: 36px;
+  padding: 0;
+  display: inline-grid;
+  place-items: center;
+  font: 18px/1 Consolas, "Courier New", monospace;
+}
+
 button:hover,
 .file-button:hover,
 select:hover {
@@ -375,6 +384,11 @@ input[type="range"] {
   margin-top: 8px;
 }
 
+.draft-event {
+  display: grid;
+  gap: 12px;
+}
+
 .human-section {
   background: var(--panel);
   border: 1px solid var(--line);
@@ -481,13 +495,6 @@ input[type="range"] {
   font: 12px/1.4 Consolas, "Courier New", monospace;
 }
 
-.draft-dashboard {
-  display: grid;
-  grid-template-columns: minmax(460px, 1.3fr) minmax(260px, .7fr);
-  gap: 12px;
-  margin-top: 12px;
-}
-
 .draft-panel {
   min-width: 0;
   border: 1px solid var(--line);
@@ -509,15 +516,16 @@ input[type="range"] {
   grid-row: span 2;
 }
 
-.draft-board,
-.draft-history,
-.draft-team-rosters {
+.draft-panel[hidden] {
+  display: none;
+}
+
+.draft-board {
   max-height: 420px;
   overflow: auto;
 }
 
 .draft-board.empty,
-.draft-history.empty,
 .draft-team-rosters.empty,
 .draft-needs.empty {
   min-height: 80px;
@@ -563,29 +571,12 @@ input[type="range"] {
   opacity: .58;
 }
 
-.draft-history-row {
-  display: grid;
-  grid-template-columns: 58px minmax(70px, .7fr) minmax(120px, 1fr);
-  gap: 8px;
-  border-bottom: 1px solid var(--line);
-  padding: 6px 0;
-  font-size: 12px;
-}
-
-.draft-history-row span {
-  color: #9de1d6;
-  font-family: Consolas, "Courier New", monospace;
-}
-
-.draft-history-row em {
-  color: var(--muted);
-  font-style: normal;
-}
-
 .draft-team-rosters {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
   gap: 8px;
+  max-height: 460px;
+  overflow: auto;
 }
 
 .draft-team-rosters article {
@@ -598,6 +589,14 @@ input[type="range"] {
 .draft-team-rosters h4 {
   margin: 0 0 6px;
   color: #9de1d6;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.draft-team-rosters h4 small {
+  color: var(--muted);
+  font-weight: 400;
 }
 
 .draft-team-rosters article div {
@@ -607,10 +606,14 @@ input[type="range"] {
   font: 11px/1.25 Consolas, "Courier New", monospace;
 }
 
+.draft-team-rosters article b {
+  color: var(--ink);
+}
+
 .draft-results {
   margin-top: 12px;
   display: grid;
-  gap: 10px;
+  gap: 14px;
 }
 
 .draft-results.empty {
@@ -632,13 +635,24 @@ input[type="range"] {
   font-size: 13px;
 }
 
-.draft-result-list {
+.draft-round {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
   gap: 8px;
-  max-height: 560px;
-  overflow: auto;
-  padding-right: 2px;
+}
+
+.draft-round h4 {
+  margin: 0;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 6px;
+  color: #9de1d6;
+  font-size: 13px;
+  text-transform: uppercase;
+}
+
+.draft-round-picks {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 6px;
 }
 
 .draft-result-card {
@@ -686,6 +700,54 @@ input[type="range"] {
 
 .draft-result-main small {
   color: var(--muted);
+}
+
+.settings-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 900;
+  display: grid;
+  place-items: center;
+  background: rgba(5, 8, 10, .72);
+}
+
+.settings-modal[hidden] {
+  display: none;
+}
+
+.settings-dialog {
+  width: min(420px, calc(100vw - 32px));
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 16px;
+  background: var(--panel);
+  box-shadow: 0 18px 60px rgba(0, 0, 0, .5);
+}
+
+.settings-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.settings-field {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 12px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.settings-field input,
+.settings-field select {
+  width: 100%;
+}
+
+.settings-actions {
+  display: flex;
+  justify-content: flex-end;
 }
 
 .draft-modal-card {
@@ -1333,7 +1395,6 @@ tr:last-child td {
 
   .human-grid,
   .draft-room,
-  .draft-dashboard,
   .hack-card {
     grid-template-columns: 1fr;
   }

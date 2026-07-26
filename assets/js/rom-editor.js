@@ -37,16 +37,17 @@ const els = {
   changelogOutput: document.querySelector("#changelog-output"),
   teamSelect: document.querySelector("#team-select"),
   redraftRosters: document.querySelector("#redraft-rosters"),
-  stepDraft: document.querySelector("#step-draft"),
   revertDraft: document.querySelector("#revert-draft"),
   finalizeDraft: document.querySelector("#finalize-draft"),
+  draftSettingsOpen: document.querySelector("#draft-settings-open"),
+  draftSettingsClose: document.querySelector("#draft-settings-close"),
+  draftSettingsModal: document.querySelector("#draft-settings-modal"),
   draftMode: document.querySelector("#draft-mode"),
   draftSeed: document.querySelector("#draft-seed"),
   randomDraftSeed: document.querySelector("#random-draft-seed"),
   draftResults: document.querySelector("#draft-results"),
+  draftBoardSection: document.querySelector("#draft-board-section"),
   draftBoard: document.querySelector("#draft-board"),
-  draftTeamNeeds: document.querySelector("#draft-team-needs"),
-  draftHistory: document.querySelector("#draft-history"),
   draftTeamRosters: document.querySelector("#draft-team-rosters"),
   identityTeamSelect: document.querySelector("#identity-team-select"),
   teamIdentityHeading: document.querySelector("#team-identity-heading"),
@@ -486,9 +487,9 @@ function enableControls(enabled) {
   els.applyColorChanges.disabled = !enabled || !pendingColorEdits.size;
   els.applyPlayerNames.disabled = !enabled || !hasPendingRosterChanges();
   els.redraftRosters.disabled = !enabled || !supportedDraftLoaded();
-  els.stepDraft.disabled = !enabled || !supportedDraftLoaded() || draftState?.complete;
   els.revertDraft.disabled = !enabled || !draftUndoSnapshot;
   els.finalizeDraft.disabled = !enabled || !hasPendingRosterChanges();
+  els.draftSettingsOpen.disabled = !enabled || !supportedDraftLoaded();
   els.draftMode.disabled = !enabled || !supportedDraftLoaded();
   els.randomDraftSeed.disabled = !enabled || !supportedDraftLoaded();
   els.downloadChangelog.disabled = !enabled || !els.changelogOutput.value.trim();
@@ -1980,6 +1981,7 @@ function draftCurrentTeamName() {
 
 function renderDraftBoard() {
   if (!els.draftBoard) return;
+  if (els.draftBoardSection) els.draftBoardSection.hidden = Boolean(draftState?.complete);
   const pool = draftState?.pool?.length ? draftState.pool : buildDraftPool().sort((a, b) => b.draftScore - a.draftScore);
   if (!pool.length) {
     els.draftBoard.className = "draft-board empty";
@@ -2016,53 +2018,6 @@ function renderDraftBoard() {
   `;
 }
 
-function renderDraftNeeds() {
-  if (!els.draftTeamNeeds) return;
-  if (!draftState) {
-    els.draftTeamNeeds.className = "draft-needs empty";
-    els.draftTeamNeeds.textContent = "No active draft.";
-    return;
-  }
-  const teamIndex = currentDraftTeamIndex();
-  const roster = draftState.rosters[Math.max(0, teamIndex)] || draftState.rosters[0];
-  const counts = draftGroupCounts(roster);
-  const chips = DRAFT_GROUP_ORDER.map((group) => {
-    const target = DRAFT_GROUP_TARGETS[group] || 1;
-    const filled = counts[group]?.filled || 0;
-    const open = Math.max(0, target - filled);
-    return `<span class="need-pill ${open ? "" : "filled"}">${escapeHtml(DRAFT_GROUP_LABELS[group] || group)} ${filled}/${target}</span>`;
-  }).join("");
-  els.draftTeamNeeds.className = "draft-needs";
-  els.draftTeamNeeds.innerHTML = `
-    <div class="draft-pick-summary">
-      <strong>${escapeHtml(draftCurrentTeamName())}</strong>
-      <span>${draftState.complete ? "Draft complete" : `${draftPickLabel()} on the clock`}</span>
-    </div>
-    <div class="draft-needs">${chips}</div>
-  `;
-}
-
-function renderDraftHistory() {
-  if (!els.draftHistory) return;
-  if (!draftState?.picks?.length) {
-    els.draftHistory.className = "draft-history empty";
-    els.draftHistory.textContent = "No picks yet.";
-    return;
-  }
-  els.draftHistory.className = "draft-history";
-  els.draftHistory.innerHTML = draftState.picks
-    .slice()
-    .sort((a, b) => a.pickIndex - b.pickIndex)
-    .map((pick) => `
-      <div class="draft-history-row">
-        <span>R${pick.round} P${pick.pick}</span>
-        <strong>${escapeHtml(pick.teamName)}</strong>
-        <em>${escapeHtml(pick.playerName)} (${escapeHtml(pick.sourceRole)})</em>
-      </div>
-    `)
-    .join("");
-}
-
 function renderDraftTeamRosters() {
   if (!els.draftTeamRosters) return;
   if (!draftState?.picks?.length) {
@@ -2073,50 +2028,60 @@ function renderDraftTeamRosters() {
   els.draftTeamRosters.className = "draft-team-rosters";
   els.draftTeamRosters.innerHTML = draftState.rosters.map((roster, teamIndex) => {
     const teamName = playerTable.teams[teamIndex]?.name || `Team ${teamIndex + 1}`;
+    const pickCount = roster.filter(Boolean).length;
     const picks = roster
-      .map((player, teamSlot) => player ? `<span>${escapeHtml(TSB_POSITIONS_30[teamSlot])}: ${escapeHtml(player.name)}</span>` : "")
+      .map((player, teamSlot) => player ? `<span><b>${escapeHtml(TSB_POSITIONS_30[teamSlot])}</b> ${escapeHtml(player.name)}</span>` : "")
       .filter(Boolean)
       .join("");
-    return `<article><h4>${escapeHtml(teamName)}</h4><div>${picks || "<span>No picks yet</span>"}</div></article>`;
+    return `<article><h4>${escapeHtml(teamName)} <small>${pickCount}/${draftState.slotsPerTeam}</small></h4><div>${picks || "<span>No picks yet</span>"}</div></article>`;
   }).join("");
 }
 
 function renderDraftResults() {
   if (!els.draftResults) return;
   renderDraftBoard();
-  renderDraftNeeds();
-  renderDraftHistory();
   renderDraftTeamRosters();
   if (!draftState?.picks?.length) {
     els.draftResults.className = "draft-results empty";
     els.draftResults.textContent = supportedDraftLoaded()
-      ? "Start a draft to see each team's picks by round."
+      ? "Run a draft to see each team's picks by round."
       : "Load a supported 28-team NES football ROM to show draft results.";
     return;
   }
 
   els.draftResults.className = "draft-results";
-  const rows = draftState.picks
+  const picksByRound = new Map();
+  draftState.picks
     .slice()
     .sort((a, b) => a.pickIndex - b.pickIndex)
-    .map((pick) => `
-      <article class="draft-result-card">
-        <div class="draft-result-pick">R${pick.round} P${pick.pick}</div>
-        ${facePreviewHtml(pick.faceId, "draft-face")}
-        <div class="draft-result-main">
-          <strong>${escapeHtml(pick.teamName)}</strong>
-          <span>#${escapeHtml(tsbNumberByteToJersey(pick.number))} ${escapeHtml(pick.playerName)}</span>
-          <small>${escapeHtml(pick.sourceTeam)} ${escapeHtml(pick.sourceRole)} -> ${escapeHtml(pick.targetRole)} - Score ${pick.rating}</small>
-        </div>
-      </article>
-    `)
-    .join("");
+    .forEach((pick) => {
+      if (!picksByRound.has(pick.round)) picksByRound.set(pick.round, []);
+      picksByRound.get(pick.round).push(pick);
+    });
+  const rounds = Array.from(picksByRound.entries()).map(([round, picks]) => `
+    <section class="draft-round">
+      <h4>Round ${round}</h4>
+      <div class="draft-round-picks">
+        ${picks.map((pick) => `
+          <article class="draft-result-card">
+            <div class="draft-result-pick">${pick.pick}</div>
+            ${facePreviewHtml(pick.faceId, "draft-face")}
+            <div class="draft-result-main">
+              <strong>${escapeHtml(pick.teamName)}</strong>
+              <span>#${escapeHtml(tsbNumberByteToJersey(pick.number))} ${escapeHtml(pick.playerName)}</span>
+              <small>${escapeHtml(pick.sourceTeam)} ${escapeHtml(pick.sourceRole)} -> ${escapeHtml(pick.targetRole)} - Score ${pick.rating}</small>
+            </div>
+          </article>
+        `).join("")}
+      </div>
+    </section>
+  `).join("");
   els.draftResults.innerHTML = `
     <div class="draft-result-heading">
       <strong>${draftState.picks.length} pick${draftState.picks.length === 1 ? "" : "s"}</strong>
       <span>Seed ${escapeHtml(draftState.seed)}</span>
     </div>
-    <div class="draft-result-list">${rows}</div>
+    ${rounds}
   `;
 }
 
@@ -2160,26 +2125,10 @@ function stageDraftRoster() {
   return changed;
 }
 
-function stepDraftOnce() {
-  if (!supportedDraftLoaded()) return false;
-  if (!draftState || draftState.complete) startDraftState(!draftState);
-  if (!draftState || draftState.complete) return false;
-  autoDraftOnePick(false);
-  if (draftState.complete) {
-    const changed = stageDraftRoster();
-    finishRosterProgress(`Draft complete. Staged ${changed} roster slot(s). Review picks, then Finalize Draft.`);
-  } else {
-    updateRosterProgress(`${draftPickLabel()} - ${draftCurrentTeamName()} is on the clock. ${draftState.pickIndex} of ${draftState.totalPicks} picks complete.`, draftState.pickIndex, draftState.totalPicks);
-  }
-  renderDraftResults();
-  enableControls(Boolean(rom));
-  return true;
-}
-
 async function runDraft() {
   if (!supportedDraftLoaded()) return;
   return withWork("Running Draft", "Building Tecmo-style rosters...", async () => {
-    if (!draftState || draftState.complete) startDraftState(true);
+    startDraftState(true);
     while (draftState && !draftState.complete) {
       autoDraftOnePick(false);
       updateRosterProgress(`Drafting with seed ${draftState.seed}... ${draftState.pickIndex} of ${draftState.totalPicks} picks complete.`, draftState.pickIndex, draftState.totalPicks);
@@ -3419,8 +3368,20 @@ els.draftMode.addEventListener("change", () => {
     els.rosterStatus.textContent = "Draft mode changed. Reset or run a new draft to use the new strategy.";
   }
 });
+els.draftSettingsOpen.addEventListener("click", () => {
+  els.draftSettingsModal.hidden = false;
+  els.draftMode.focus();
+});
+els.draftSettingsClose.addEventListener("click", () => {
+  els.draftSettingsModal.hidden = true;
+});
+els.draftSettingsModal.addEventListener("click", (event) => {
+  if (event.target === els.draftSettingsModal) els.draftSettingsModal.hidden = true;
+});
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && !els.draftSettingsModal.hidden) els.draftSettingsModal.hidden = true;
+});
 els.redraftRosters.addEventListener("click", runDraft);
-els.stepDraft.addEventListener("click", stepDraftOnce);
 els.revertDraft.addEventListener("click", undoDraft);
 els.finalizeDraft.addEventListener("click", () => withWork("Finalizing Draft", "Rebuilding roster data...", async () => {
   applyPendingRosterChanges();
